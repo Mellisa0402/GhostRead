@@ -1,0 +1,64 @@
+name: Validate RC2 and build macOS previews
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/rc2-delivery.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-release-assets:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: b2da4d0180056aee6807937369d3e0ef7e1e118f
+          persist-credentials: false
+      - name: Verify and attach the exact RC2 Windows files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cd downloads
+          sha256sum --check SHA256-Transparency-ZIP.txt
+          echo '299b37415ef8b9fbf0eb6761baa8540a8862c86a5852e6f6fdd476b2919ee119  GhostRead-Transparency-RC.exe' | sha256sum --check
+          gh release upload v1.0.0-rc.2 GhostRead-Windows-x64-Transparency-RC.zip GhostRead-Transparency-RC.exe SHA256-Transparency-ZIP.txt
+
+  macos-preview:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+          - runner: macos-15-intel
+            arch: x86_64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - name: Build the architecture-specific preview
+        env:
+          TARGET_ARCH: ${{ matrix.arch }}
+        run: |
+          test "$(uname -m)" = "$TARGET_ARCH"
+          python -c 'import tkinter; print(tkinter.TkVersion)'
+          python -m pip install pyinstaller==6.16.0
+          python -m PyInstaller --noconfirm --windowed --name GhostRead --osx-bundle-identifier io.github.mellisa0402.ghostread --target-architecture "$TARGET_ARCH" macos/main.py
+          test "$(lipo -archs dist/GhostRead.app/Contents/MacOS/GhostRead)" = "$TARGET_ARCH"
+          codesign --verify --deep --strict dist/GhostRead.app
+          ditto -c -k --keepParent dist/GhostRead.app "GhostRead-macOS-$TARGET_ARCH-preview.zip"
+          shasum -a 256 "GhostRead-macOS-$TARGET_ARCH-preview.zip" > "GhostRead-macOS-$TARGET_ARCH-SHA256.txt"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: macOS-${{ matrix.arch }}-preview
+          path: GhostRead-macOS-*
+          if-no-files-found: error

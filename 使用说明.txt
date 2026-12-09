@@ -1,0 +1,18 @@
+﻿隐喻 GhostRead v1.0.0｜Windows 64位发布候选版
+
+1. 将整个 ZIP 解压到任意文件夹。
+2. 双击 GhostRead.exe，不需要安装 Python，不需要联网。
+3. 点击导入 TXT，选择你自己的小说。通过设置调整阅读位置和每页停留时间。
+
+快捷键：Alt+Z 显隐；Alt+X 暂停/继续；Alt+左右 翻页；Alt+C 设置。
+阅读框可拖动，边缘可调整尺寸，滚轮和单击可翻页，右键打开快捷菜单。
+鼠标穿透开启时，通过快捷键恢复设置。
+
+阅读进度和设置保存在 %LOCALAPPDATA%/GhostRead/state_v04.ini。
+小说保留原始路径，移动文件可能需要重新导入。
+
+本软件免费，不附带小说资源。请使用合法取得的 TXT 文件。
+仅适用于 Windows x64；macOS 版本尚在适配。
+此 EXE 未数字签名，尚未完成 Windows 真机验收；若出现系统安全警告，请不要绕过设备安全策略。
+SHA-256: 08343940e88f22087d4a2ccd0d3304fe090e932d58f0a4331c6f4e154cb238ed
+项目主页：https://github.com/Mellisa0402/GhostRead

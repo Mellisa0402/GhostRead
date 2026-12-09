@@ -23,7 +23,7 @@
 
 ## 📦 下载
 
-- Windows：免安装，双击即用（待上传）。
+- Windows：免安装，双击即用（x64 署名候选版）。[下载 ZIP](https://raw.githubusercontent.com/Mellisa0402/GhostRead/main/downloads/GhostRead-Windows-x64-Attribution-RC.zip) · [直接下载 EXE](https://raw.githubusercontent.com/Mellisa0402/GhostRead/main/downloads/GhostRead.exe) · [SHA-256](https://raw.githubusercontent.com/Mellisa0402/GhostRead/main/downloads/SHA256-Attribution-ZIP.txt)
 - macOS：适配中。
 
 ## 💰 免费！免费！免费！

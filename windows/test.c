@@ -1,0 +1,7 @@
+#define __declspec(x)
+#include "main.c"
+extern int printf(const char*,...);
+int lstrlenW(const WCHAR*s){int i=0;while(s[i])i++;return i;}
+BOOL GetTextExtentPoint32W(HDC dc,const WCHAR*s,int n,SIZE*z){z->cx=n*10;z->cy=10;return 1;}
+#define T(x) do{if(!(x)){printf("FAIL line %d\n",__LINE__);return 1;}passed++;}while(0)
+int main(void){int passed=0,a;T(parse(L"-25",&a)&&a==-25);T(!parse(L"12a",&a));T(chapter(L"第一章 故事",7));T(chapter(L"第001章 开端",9));T(chapter(L"番外：结局",5));T(!chapter(L"第一天我回家了",7));static WCHAR test[]=L"1234567890\n\nABCDE\nXYZ";text=test;length=slen(test);pos=0;fs=10;w=58;h=44;single=0;layout(0);T(pageLines==3);T(lineLen[0]==5&&lineLen[1]==5&&lineLen[2]==5);T(pageEnd==18);h=18;layout(0);T(pageLines==1&&pageEnd==5);w=108;h=100;layout(0);T(pageLines==3&&pageEnd==length);single=1;layout(0);T(pageLines==1&&pageEnd==11);pos=length;layout(0);T(pageLines==0&&pageEnd==length);ink=RGB(10,20,30);autoInk=0;T(textColor()==ink);autoInk=1;transparent=0;adaptive=0;paper=RGB(0,0,0);T(textColor()==RGB(240,240,240));paper=RGB(255,255,255);T(textColor()==RGB(40,40,40));RECT rr={100,100,400,200};fs=16;resizeRect(rr,2,-30,0);T(x==70&&w==330&&fs==16);resizeRect(rr,4|16,50,30);T(w==350&&h==130&&fs==16);resizeRect(rr,8,0,500);T(h==18&&y==182);w=300;h=100;T(edges(0,0)==10&&edges(299,99)==20&&edges(50,50)==1);seconds=30;pos=0;pageEnd=100;T(pageMillis()==30000);seconds=8;T(pageMillis()==8000);pageEnd=200;T(pageMillis()==8000);printf("%d logic tests passed\n",passed);return 0;}

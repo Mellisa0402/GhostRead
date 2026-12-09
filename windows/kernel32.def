@@ -1,0 +1,23 @@
+LIBRARY kernel32.dll
+EXPORTS
+GetModuleHandleW
+ExitProcess
+GetProcessHeap
+HeapAlloc
+HeapFree
+GetEnvironmentVariableW
+CreateDirectoryW
+CreateFileW
+GetFileSize
+ReadFile
+CloseHandle
+WriteFile
+MultiByteToWideChar
+GetTickCount
+GetPrivateProfileIntW
+GetPrivateProfileStringW
+WritePrivateProfileStringW
+lstrlenW
+lstrcpyW
+lstrcatW
+lstrcmpiW

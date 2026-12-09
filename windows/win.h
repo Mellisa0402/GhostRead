@@ -92,3 +92,18 @@ W BOOL GetOpenFileNameW(OPENFILENAMEW*); W BOOL ChooseColorW(CHOOSECOLORW*); W D
 typedef struct{DWORD cbSize;HWND hWnd;UINT uID,uFlags,uCallbackMessage;P hIcon;WCHAR szTip[128];DWORD dwState,dwStateMask;WCHAR szInfo[256];UINT uTimeout;WCHAR szInfoTitle[64];DWORD dwInfoFlags;BYTE guidItem[16];P hBalloonIcon;} NOTIFYICONDATAW;
 W BOOL Shell_NotifyIconW(DWORD,NOTIFYICONDATAW*);
 #endif
+
+typedef struct {
+    DWORD size;
+    LONG width, height;
+    WORD planes, bitCount;
+    DWORD compression, sizeImage;
+    LONG xPixelsPerMeter, yPixelsPerMeter;
+    DWORD colorsUsed, colorsImportant;
+} BITMAP_HEADER32;
+typedef struct { BYTE operation, flags, opacity, alphaFormat; } LAYER_BLEND;
+W HDC CreateCompatibleDC(HDC);
+W BOOL DeleteDC(HDC);
+W HGDIOBJ CreateDIBSection(HDC,const BITMAP_HEADER32*,UINT,P*,HANDLE,DWORD);
+W BOOL GdiFlush(void);
+W BOOL UpdateLayeredWindow(HWND,HDC,const POINT*,const SIZE*,HDC,const POINT*,COLORREF,const LAYER_BLEND*,DWORD);

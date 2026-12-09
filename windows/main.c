@@ -8,7 +8,7 @@
 #define CLAMP(a,b,c) MIN(MAX(a,b),c)
 static HINSTANCE inst; static HWND settings,overlay, status, preview,bookbox,chapterbox,fontbox,controls[100]; static HFONT uiFont; static HBRUSH panelBrush;
 static WCHAR paths[N][PATH],names[N][PATH],ini[PATH],font[128]=L"Microsoft YaHei UI",encoding[24],filebuf[32768]; static int offsets[N],count,active=-1; static WCHAR*text; static int length,pos,chapterCount,chapterPos[MAXCH],pageEnd,history[512],histN;
-static int x=120,y=150,w=760,h=110,fs=16,speed=350,transparent=1,adaptive=0,autoInk=0,hover=0,pass=0,playing=0,enabled=1,editing=0,updating=0,drag=0,dialog=0,menuOpen=0, single=0; static int livePending=0,dirty=0,shown=0,hotConflict=0,trayOk=0; static NOTIFYICONDATAW tray; static POINT start; static RECT original; static COLORREF ink=RGB(50,50,50),paper=RGB(255,255,255),sample=RGB(255,255,255),key=RGB(255,0,255),custom[16]; static DWORD nextTick,lastSave,lastMove,editTick,hoverLeave; static WCHAR pv[4096]; static int pageLines,lineStart[MAXLINES],lineLen[MAXLINES],lineHeight; static int pad=4; static int seconds=15,pressed=0,nearEdge=0,scrollY=0,childN=0; static HWND children[128]; static int childX[128],childY[128];
+static int x=120,y=150,w=760,h=110,fs=16,speed=350,transparent=1,adaptive=0,autoInk=0,hover=0,pass=0,playing=0,enabled=1,editing=0,updating=0,drag=0,dragEdges=0,dialog=0,menuOpen=0, single=0; static int alphaSurface=0; static int livePending=0,dirty=0,shown=0,hotConflict=0,trayOk=0; static NOTIFYICONDATAW tray; static POINT start; static RECT original; static COLORREF ink=RGB(50,50,50),paper=RGB(255,255,255),sample=RGB(255,255,255),key=RGB(255,0,255),custom[16]; static DWORD nextTick,lastSave,lastMove,editTick,hoverLeave; static WCHAR pv[4096]; static int pageLines,lineStart[MAXLINES],lineLen[MAXLINES],lineHeight; static int pad=4; static int seconds=15,pressed=0,scrollY=0,childN=0; static HWND children[128]; static int childX[128],childY[128];
 W int SetScrollPos(HWND,int,int,BOOL); W BOOL SetScrollRange(HWND,int,int,int,BOOL);
 static int slen(const WCHAR*s){return lstrlenW(s);} static void copy(WCHAR*d,const WCHAR*s,int cap){int i=0;if(cap<1)return;while(i<cap-1&&s[i]){d[i]=s[i];i++;}d[i]=0;} static void cat(WCHAR*d,const WCHAR*s,int cap){int n=slen(d);copy(d+n,s,cap-n);} static void num(WCHAR*s,int a){WCHAR tmp[32];int n=0,i=0;unsigned u;if(a<0){s[i++]=L'-';u=(unsigned)(-(long long)a);}else u=(unsigned)a;do{tmp[n++]=L'0'+u%10;u/=10;}while(u);while(n)s[i++]=tmp[--n];s[i]=0;} static int parse(const WCHAR*s,int*out){int i=0,sign=1,n=0;if(s[0]==L'-'){sign=-1;i++;}if(!s[i])return 0;for(;s[i];i++){if(s[i]<L'0'||s[i]>L'9'||n>1000000)return 0;n=n*10+s[i]-L'0';}*out=n*sign;return 1;} static void appendnum(WCHAR*s,int v,int cap){WCHAR t[32];num(t,v);cat(s,t,cap);} static const WCHAR*base(const WCHAR*s){const WCHAR*p=s;for(;*s;s++)if(*s==L'\\'||*s==L'/')p=s+1;return p;} static int starts(const WCHAR*s,int n,const WCHAR*p){int i=0;while(p[i]){if(i>=n||s[i]!=p[i])return 0;i++;}return 1;}
 static int chapter(const WCHAR*s,int n){int i=0,j;while(i<n&&(s[i]==L' '||s[i]==L'\t'||s[i]==0x3000))i++;s+=i;n-=i;if(n<=0||n>100)return 0;if(starts(s,n,L"序章")||starts(s,n,L"楔子")||starts(s,n,L"番外")||starts(s,n,L"尾声")||starts(s,n,L"后记")||starts(s,n,L"引子"))return 1;if(s[0]!=L'第')return 0;for(j=1;j<n&&j<24;j++){WCHAR c=s[j];if(c==L'章'||c==L'节'||c==L'回'||c==L'卷'||c==L'部'||c==L'集')return j>1;if(!((c>=L'0'&&c<=L'9')||(c>=0xff10&&c<=0xff19)||c==L'零'||c==L'〇'||c==L'一'||c==L'二'||c==L'三'||c==L'四'||c==L'五'||c==L'六'||c==L'七'||c==L'八'||c==L'九'||c==L'十'||c==L'百'||c==L'千'||c==L'万'||c==L'两'||c==L' ') )break;}return 0;}
@@ -28,7 +28,12 @@ static void next(void){if(!text)return;if(pageEnd>=length){playing=0;refresh();r
 static void prev(void){if(!text)return;if(histN)pos=history[--histN];else{int target=pos;int back=MAX(0,pos-MAX(1,pageEnd-pos));while(back>0&&text[back]>=0xdc00&&text[back]<=0xdfff)back--;pos=back;if(pos==target)pos=MAX(0,pos-1);}dirty=1;refresh();schedule();}
 static void colorSample(void){if(!adaptive&&!autoInk)return;HDC dc=GetDC(0);int yy=shown?y-3:y+h/2;if(yy<0)yy=y+h+3;int r=0,g=0,b=0,n=0;for(int i=1;i<=7;i++){COLORREF c=GetPixel(dc,x+w*i/8,yy);if(c!=0xffffffff){r+=c&255;g+=(c>>8)&255;b+=(c>>16)&255;n++;}}ReleaseDC(0,dc);if(n){COLORREF c=RGB(r/n,g/n,b/n);if(c!=sample){sample=c;InvalidateRect(overlay,0,0);}}}
 static COLORREF textColor(void){if(!autoInk)return ink;COLORREF c=adaptive||transparent?sample:paper;int l=(299*(c&255)+587*((c>>8)&255)+114*((c>>16)&255))/1000;return l>135?RGB(40,40,40):RGB(240,240,240);}
-static void position(void){key=(ink==RGB(255,0,255)||paper==RGB(255,0,255))?RGB(0,255,1):RGB(255,0,255);SetWindowLongPtrW(overlay,GWL_EXSTYLE,WS_EX_TOOLWINDOW|WS_EX_LAYERED|WS_EX_NOACTIVATE|((pass&&!editing&&!menuOpen)?WS_EX_TRANSPARENT:0));SetLayeredWindowAttributes(overlay,key,255,transparent&&!editing?LWA_COLORKEY:LWA_ALPHA);SetWindowPos(overlay,HWND_TOPMOST,x,y,w,h,SWP_NOACTIVATE|SWP_FRAMECHANGED);colorSample();refresh();updateVisibility();}
+static void position(void){key=(ink==RGB(255,0,255)||paper==RGB(255,0,255))?RGB(0,255,1):RGB(255,0,255);LONG_PTR style=WS_EX_TOOLWINDOW|WS_EX_LAYERED|WS_EX_NOACTIVATE|((pass&&!editing&&!menuOpen)?WS_EX_TRANSPARENT:0);
+    int useAlpha=transparent&&!editing;
+    if(useAlpha&&!alphaSurface)SetWindowLongPtrW(overlay,GWL_EXSTYLE,style&~WS_EX_LAYERED);
+    SetWindowLongPtrW(overlay,GWL_EXSTYLE,style);
+    alphaSurface=useAlpha;
+    if(!useAlpha)SetLayeredWindowAttributes(overlay,0,255,LWA_ALPHA);SetWindowPos(overlay,HWND_TOPMOST,x,y,w,h,SWP_NOACTIVATE|SWP_FRAMECHANGED);colorSample();refresh();updateVisibility();}
 static void updateVisibility(void){POINT p;GetCursorPos(&p);int inside=p.x>=x&&p.x<x+w&&p.y>=y&&p.y<y+h;DWORD now=GetTickCount();if(inside||!hover)hoverLeave=0;else if(!hoverLeave)hoverLeave=now;int hold=shown&&hoverLeave&&(DWORD)(now-hoverLeave)<180;int want=enabled&&text&&(pressed||menuOpen||!hover||inside||hold);if(want!=shown){shown=want;ShowWindow(overlay,want?SW_SHOWNOACTIVATE:SW_HIDE);if(want){schedule();InvalidateRect(overlay,0,0);}}}
 static HWND ctrl(const WCHAR*cls,const WCHAR*caption,int id,DWORD style,int a,int b,int c,int d){HWND z=CreateWindowExW(0,cls,caption,WS_CHILD|WS_VISIBLE|style,a,b,c,d,settings,(HMENU)(UINT_PTR)id,inst,0);if(id>0&&id<100)controls[id]=z;if(childN<128){children[childN]=z;childX[childN]=a;childY[childN++]=b;}SendMessageW(z,WM_SETFONT,(WPARAM)uiFont,1);return z;}
 static void label(const WCHAR*s,int a,int b,int c){ctrl(L"STATIC",s,0,0,a,b,c,23);} static void btn(const WCHAR*s,int id,int a,int b,int c){ctrl(L"BUTTON",s,id,WS_TABSTOP,a,b,c,30);} static void edit(int id,int a,int b,int c){ctrl(L"EDIT",L"",id,WS_TABSTOP|WS_BORDER|0x80,a,b,c,26);} static void check(const WCHAR*s,int id,int a,int b,int c){ctrl(L"BUTTON",s,id,WS_TABSTOP|3,a,b,c,26);} static void val(int id,int a){WCHAR b[32];num(b,a);SetWindowTextW(controls[id],b);} static void tick(int id,int a){SendMessageW(controls[id],BM_SETCHECK,a?1:0,0);} static int checked(int id){return SendMessageW(controls[id],BM_GETCHECK,0,0)==1;}
@@ -41,7 +46,100 @@ static void command(int id){switch(id){case 1:importBooks();break;case 2:enabled
 static void menu(void){menuOpen=1;updateVisibility();POINT p;GetCursorPos(&p);HMENU m=CreatePopupMenu();AppendMenuW(m,MF_STRING,3,playing?L"暂停自动阅读":L"开启自动阅读");AppendMenuW(m,MF_STRING|(hover?MF_CHECKED:0),41,L"鼠标进入显示 / 移开隐藏");AppendMenuW(m,MF_STRING|(transparent?MF_CHECKED:0),42,L"完全透明背景");AppendMenuW(m,MF_STRING,6,L"恢复鼠标操作");AppendMenuW(m,MF_STRING,5,L"上一页");AppendMenuW(m,MF_STRING,7,L"下一页");AppendMenuW(m,MF_SEPARATOR,0,0);HMENU books=CreatePopupMenu();for(int i=0;i<count;i++)AppendMenuW(books,MF_STRING|(i==active?MF_CHECKED:0),1000+i,names[i]);if(count)AppendMenuW(m,0x10,(UINT_PTR)books,L"切换小说");else DestroyMenu(books);AppendMenuW(m,MF_STRING,40,L"书架 / 设置 / 章节");AppendMenuW(m,MF_STRING,2,L"隐藏阅读（Alt+Z 恢复）");AppendMenuW(m,MF_STRING,44,L"退出软件");SetForegroundWindow(overlay);UINT id=TrackPopupMenu(m,TPM_RETURNCMD|TPM_RIGHTBUTTON,p.x,p.y,0,overlay,0);DestroyMenu(m);menuOpen=0;if(id)command(id);schedule();updateVisibility();}
 static int edges(int px,int py){int e=0;if(px<7)e|=2;else if(px>=w-7)e|=4;if(py<7)e|=8;else if(py>=h-7)e|=16;return e?e:1;}
 static void resizeRect(RECT r,int mask,int dx,int dy){int left=r.left,top=r.top,right=r.right,bottom=r.bottom;if(mask==1){left+=dx;right+=dx;top+=dy;bottom+=dy;}else{if(mask&2)left=right-CLAMP(right-left-dx,80,4000);if(mask&4)right=left+CLAMP(right-left+dx,80,4000);if(mask&8)top=bottom-CLAMP(bottom-top-dy,18,2200);if(mask&16)bottom=top+CLAMP(bottom-top+dy,18,2200);}x=left;y=top;w=right-left;h=bottom-top;}
-static LRESULT overlayProc(HWND z,UINT m,WPARAM a,LPARAM b){switch(m){case 0x20:{POINT p;GetCursorPos(&p);int e=edges(p.x-x,p.y-y);int cursor=e==1?32512:(e==2||e==4)?32644:(e==8||e==16)?32645:(e==10||e==20)?32642:32643;SetCursor(LoadCursorW(0,(const WCHAR*)(UINT_PTR)cursor));return 1;}case WM_MOUSEACTIVATE:return 3;case WM_ERASEBKGND:return 1;case WM_PAINT:{PAINTSTRUCT ps;HDC dc=BeginPaint(z,&ps);RECT r;GetClientRect(z,&r);COLORREF bg=transparent&&!editing?key:adaptive?sample:paper;HBRUSH br=CreateSolidBrush(bg);FillRect(dc,&r,br);DeleteObject(br);HFONT f=readerFont();HGDIOBJ old=SelectObject(dc,f);SetBkMode(dc,1);COLORREF tc=textColor();if(transparent&&!editing&&tc==key)tc^=1;SetTextColor(dc,tc);layout(dc);for(int i=0;i<pageLines;i++)if(lineLen[i])TextOutW(dc,pad,pad+i*lineHeight,text+lineStart[i],lineLen[i]);SelectObject(dc,old);DeleteObject(f);EndPaint(z,&ps);return 0;}case WM_RBUTTONUP:if(!pass||editing)menu();return 0;case WM_MOUSEWHEEL:if(!pass&&!editing){if((short)HIWORD(a)>0)prev();else if((short)HIWORD(a)<0)next();}return 0;case WM_LBUTTONDOWN:if(!pass){GetCursorPos(&start);GetWindowRect(z,&original);pressed=1;drag=0;SetCapture(z);}return 0;case WM_MOUSEMOVE:if(pressed){POINT p;GetCursorPos(&p);int dx=p.x-start.x,dy=p.y-start.y;if(!drag&&(dx>4||dx<-4||dy>4||dy<-4))drag=edges(start.x-original.left,start.y-original.top);if(drag){resizeRect(original,drag,dx,dy);SetWindowPos(z,HWND_TOPMOST,x,y,w,h,SWP_NOACTIVATE);dirty=1;refresh();}}return 0;case WM_LBUTTONUP:if(pressed){int moved=drag;pressed=0;drag=0;ReleaseCapture();if(moved){updateControls();schedule();save();}else next();}return 0;case 0x215:pressed=0;drag=0;schedule();return 0;case WM_CLOSE:command(2);return 0;}return DefWindowProcW(z,m,a,b);}
+static void paintOverlayContent(HDC dc,COLORREF background){
+    RECT bounds={0,0,w,h};
+    HBRUSH brush=CreateSolidBrush(background);
+    FillRect(dc,&bounds,brush);
+    DeleteObject(brush);
+    HFONT face=readerFont();
+    HGDIOBJ previous=SelectObject(dc,face);
+    SetBkMode(dc,1);
+    COLORREF color=textColor();
+    if(alphaSurface&&color==background)color^=1;
+    SetTextColor(dc,color);
+    layout(dc);
+    for(int line=0;line<pageLines;line++)
+        if(lineLen[line])TextOutW(dc,pad,pad+line*lineHeight,text+lineStart[line],lineLen[line]);
+    SelectObject(dc,previous);
+    DeleteObject(face);
+}
+
+static void paintTransparentOverlay(HWND window){
+    HDC buffer=CreateCompatibleDC(0);
+    if(!buffer)return;
+    BITMAP_HEADER32 header={sizeof(header),w,-h,1,32,0,0,0,0,0,0};
+    P storage=0;
+    HGDIOBJ bitmap=CreateDIBSection(buffer,&header,0,&storage,0,0);
+    if(bitmap){
+        HGDIOBJ previous=SelectObject(buffer,bitmap);
+        paintOverlayContent(buffer,key);
+        GdiFlush();
+        DWORD colorKey=((key&255)<<16)|(key&0xff00)|((key>>16)&255);
+        DWORD *pixels=storage;
+        for(int row=0;row<h;row++){
+            for(int column=0;column<w;column++){
+                DWORD color=*pixels&0xffffff;
+                // Windows ignores alpha-zero pixels in hit testing. Preserve only the resize edges.
+                int edge=column<7||column>=w-7||row<7||row>=h-7;
+                *pixels++=color!=colorKey?(color|0xff000000):(edge?0x01000000:0);
+            }
+        }
+        POINT where={x,y},source={0,0};
+        SIZE size={w,h};
+        LAYER_BLEND blend={0,0,255,1};
+        UpdateLayeredWindow(window,0,&where,&size,buffer,&source,0,&blend,2);
+        SelectObject(buffer,previous);
+        DeleteObject(bitmap);
+    }
+    DeleteDC(buffer);
+}
+static void trackOverlayDrag(HWND window,POINT cursor){
+    int dx=cursor.x-start.x,dy=cursor.y-start.y;
+    if(!drag&&(dx>4||dx<-4||dy>4||dy<-4))drag=dragEdges;
+    if(!drag)return;
+    resizeRect(original,drag,dx,dy);
+    SetWindowPos(window,HWND_TOPMOST,x,y,w,h,SWP_NOACTIVATE);
+    dirty=1;
+    refresh();
+}
+
+static LRESULT overlayProc(HWND z,UINT m,WPARAM a,LPARAM b){switch(m){case 0x20:{POINT p;GetCursorPos(&p);int e=edges(p.x-x,p.y-y);int cursor=e==1?32512:(e==2||e==4)?32644:(e==8||e==16)?32645:(e==10||e==20)?32642:32643;SetCursor(LoadCursorW(0,(const WCHAR*)(UINT_PTR)cursor));return 1;}case WM_MOUSEACTIVATE:return 3;case WM_ERASEBKGND:return 1;case WM_PAINT:{
+    PAINTSTRUCT paint;
+    HDC dc=BeginPaint(z,&paint);
+    if(alphaSurface)paintTransparentOverlay(z);
+    else paintOverlayContent(dc,adaptive?sample:paper);
+    EndPaint(z,&paint);
+    return 0;
+}case WM_RBUTTONUP:if(!pass||editing)menu();return 0;case WM_MOUSEWHEEL:if(!pass&&!editing){if((short)HIWORD(a)>0)prev();else if((short)HIWORD(a)<0)next();}return 0;case WM_LBUTTONDOWN:
+    if(!pass){
+        int px=(short)LOWORD(b),py=(short)HIWORD(b);
+        GetWindowRect(z,&original);
+        start=(POINT){original.left+px,original.top+py};
+        dragEdges=edges(px,py);
+        pressed=1;
+        drag=0;
+        SetCapture(z);
+    }
+    return 0;
+case WM_MOUSEMOVE:
+    if(pressed){
+        POINT cursor;
+        if(GetCursorPos(&cursor))trackOverlayDrag(z,cursor);
+    }
+    return 0;
+case WM_LBUTTONUP:
+    if(pressed){
+        POINT cursor={(short)LOWORD(b),(short)HIWORD(b)};
+        if(ClientToScreen(z,&cursor))trackOverlayDrag(z,cursor);
+        int moved=drag;
+        pressed=0;
+        drag=0;
+        ReleaseCapture();
+        if(moved){updateControls();schedule();save();}
+        else next();
+    }
+    return 0;
+case 0x215:pressed=0;drag=0;schedule();return 0;case WM_CLOSE:command(2);return 0;}return DefWindowProcW(z,m,a,b);}
 static void scrollPanel(int n){RECT r;GetClientRect(settings,&r);int max=MAX(0,660-r.bottom);scrollY=CLAMP(n,0,max);SetScrollRange(settings,1,0,max,1);SetScrollPos(settings,1,scrollY,1);for(int i=0;i<childN;i++)SetWindowPos(children[i],0,childX[i],childY[i]-scrollY,0,0,0x15);InvalidateRect(settings,0,1);}
 static void buildUI(void){uiFont=CreateFontW(-13,0,0,0,400,0,0,0,1,0,0,5,0,L"Microsoft YaHei UI");panelBrush=CreateSolidBrush(RGB(247,249,252));label(L"01  小说与阅读",12,8,450);status=ctrl(L"STATIC",L"",50,0,12,32,450,24);btn(L"导入 TXT",1,12,58,105);btn(L"隐藏阅读",2,123,58,105);btn(L"开始阅读",3,234,58,105);btn(L"收起设置",4,345,58,110);label(L"小说",12,96,55);bookbox=ctrl(L"COMBOBOX",L"",10,WS_TABSTOP|WS_VSCROLL|3,70,94,385,200);label(L"章节",12,128,55);chapterbox=ctrl(L"COMBOBOX",L"",11,WS_TABSTOP|WS_VSCROLL|3,70,126,385,260);preview=ctrl(L"EDIT",L"",51,WS_BORDER|WS_VSCROLL|4|0x800|0x40,12,160,443,64);label(L"02  自动阅读 · 每页停留时间",12,235,450);edit(25,12,261,60);label(L"秒 / 页（1–300）",80,264,180);btn(L"30秒",60,12,294,100);btn(L"15秒",61,124,294,100);btn(L"8秒",62,236,294,100);btn(L"4秒",63,348,294,107);ctrl(L"STATIC",L"",35,0,12,328,443,24);label(L"03  字体与背景",12,358,450);fontbox=ctrl(L"COMBOBOX",L"",12,WS_TABSTOP|WS_VSCROLL|2,12,384,250,240);const WCHAR*fonts[]={L"Microsoft YaHei UI",L"Microsoft YaHei",L"宋体",L"楷体",L"黑体",L"等线",L"仿宋",L"Segoe UI",L"Arial",L"Calibri",L"Consolas",L"Tahoma"};for(int i=0;i<12;i++)SendMessageW(fontbox,CB_ADDSTRING,0,(LPARAM)fonts[i]);label(L"字号",280,388,45);edit(24,330,384,80);btn(L"文字颜色",8,12,416,110);btn(L"背景颜色",9,130,416,110);check(L"自动字色",32,254,418,160);check(L"透明背景",30,12,450,125);check(L"自动背景",31,145,450,125);check(L"单行",36,280,450,130);label(L"04  阅读框与鼠标",12,482,440);label(L"X",12,510,20);edit(20,32,506,70);label(L"Y",115,510,20);edit(21,135,506,70);label(L"宽",218,510,25);edit(22,243,506,70);label(L"高",326,510,25);edit(23,351,506,80);check(L"移入显示 / 移出隐藏",33,12,540,215);check(L"鼠标穿透",34,240,540,200);label(L"点击翻页 · 按住拖动 · 四边四角缩放",12,572,450);label(L"Alt+Z 显隐  Alt+X 播放  Alt+←/→ 翻页",12,596,450);label(L"Alt+C 设置（穿透时恢复操作）",12,620,320);btn(L"退出",44,350,617,105);}
 static LRESULT settingsProc(HWND z,UINT m,WPARAM a,LPARAM b){switch(m){case WM_SIZE:if(childN)scrollPanel(scrollY);return 0;case 0x115:{int op=LOWORD(a);scrollPanel(op==0?scrollY-24:op==1?scrollY+24:op==2?scrollY-160:op==3?scrollY+160:(op==4||op==5)?HIWORD(a):op==6?0:op==7?660:scrollY);return 0;}case WM_MOUSEWHEEL:scrollPanel(scrollY-((short)HIWORD(a)/120)*72);return 0;case WM_CTLCOLORSTATIC:SetBkColor((HDC)a,RGB(247,249,252));SetTextColor((HDC)a,RGB(40,51,65));return (LRESULT)panelBrush;case WM_COMMAND:{int id=LOWORD(a),code=HIWORD(a);if(updating)return 0;if(id>=20&&id<=25){if(code==EN_CHANGE){livePending=1;editTick=GetTickCount();}else if(code==EN_KILLFOCUS)applyLive(1);return 0;}if(id==12){if(code==CBN_SELCHANGE){WCHAR tmp[128];LRESULT j=SendMessageW(fontbox,CB_GETCURSEL,0,0);if(j>=0){SendMessageW(fontbox,0x148,j,(LPARAM)tmp);SetWindowTextW(fontbox,tmp);}applyLive(0);}else if(code==CBN_EDITCHANGE){livePending=1;editTick=GetTickCount();}return 0;}if(id==10&&code==CBN_SELCHANGE){int i=(int)SendMessageW(bookbox,CB_GETCURSEL,0,0);if(!loadBook(i,0))SendMessageW(bookbox,CB_SETCURSEL,active,0);return 0;}if(id==11&&code==CBN_SELCHANGE){int i=(int)SendMessageW(chapterbox,CB_GETCURSEL,0,0);if(i>=0&&i<chapterCount){pos=chapterPos[i];histN=0;dirty=1;refresh();schedule();save();}return 0;}if(code==BN_CLICKED&&((id>=1&&id<=9)||(id>=30&&id<=36)||id==44||(id>=60&&id<=63)))command(id);return 0;}case 0x8001:if(b==WM_RBUTTONUP||b==0x203||b==WM_LBUTTONUP)showSettings();return 0;case WM_HOTKEY:if(a==1)command(2);if(a==2)command(3);if(a==3)command(5);if(a==4)command(7);if(a==5)command(40);return 0;case WM_TIMER:{DWORD now=GetTickCount();if(livePending&&now-editTick>=350){HWND focused=GetFocus();int geometryEdit=0;for(int i=20;i<=23;i++)if(focused==controls[i])geometryEdit=1;if(!geometryEdit)applyLive(0);}updateVisibility();if(shown&&playing&&!pressed&&!dialog&&!menuOpen&&(int)(now-nextTick)>=0)next();if(now-lastMove>=800){lastMove=now;if(shown)colorSample();}if(dirty&&now-lastSave>=2000)save();return 0;}case WM_CLOSE:command(4);return 0;case WM_DESTROY:save();PostQuitMessage(0);return 0;}return DefWindowProcW(z,m,a,b);}

@@ -23,7 +23,7 @@
 
 ## 📦 下载
 
-- Windows：免安装，双击即用（x64 署名候选版）。[下载 ZIP](https://raw.githubusercontent.com/Mellisa0402/GhostRead/main/downloads/GhostRead-Windows-x64-Attribution-RC.zip) · [直接下载 EXE](https://raw.githubusercontent.com/Mellisa0402/GhostRead/main/downloads/GhostRead.exe) · [SHA-256](https://raw.githubusercontent.com/Mellisa0402/GhostRead/main/downloads/SHA256-Attribution-ZIP.txt)
+- Windows：免安装，双击即用（x64 署名候选版，修复透明缩放）。[下载 ZIP](https://raw.githubusercontent.com/Mellisa0402/GhostRead/main/downloads/GhostRead-Windows-x64-Transparency-RC.zip) · [直接下载 EXE](https://raw.githubusercontent.com/Mellisa0402/GhostRead/main/downloads/GhostRead-Transparency-RC.exe) · [SHA-256](https://raw.githubusercontent.com/Mellisa0402/GhostRead/main/downloads/SHA256-Transparency-ZIP.txt)
 - macOS：适配中。
 
 ## 💰 免费！免费！免费！

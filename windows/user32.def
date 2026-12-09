@@ -53,3 +53,4 @@ SetScrollRange
 
 SetCursor
 GetFocus
+UpdateLayeredWindow

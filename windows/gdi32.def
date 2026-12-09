@@ -13,3 +13,7 @@ GetPixel
 Rectangle
 GetStockObject
 GetDeviceCaps
+CreateCompatibleDC
+DeleteDC
+CreateDIBSection
+GdiFlush
